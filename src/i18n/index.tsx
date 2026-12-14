@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Message } from './plural'
 import { selectPlural } from './plural'
 import { cs } from './cs'
+import { de } from './de'
 import { en } from './en'
 
 /**
@@ -17,23 +18,25 @@ import { en } from './en'
  * i funkce mimo komponenty - formátování peněz, datumů a řazení jmen.
  */
 
-export type Locale = 'cs' | 'en'
+export type Locale = 'cs' | 'de' | 'en'
 
-export const LOCALES: Locale[] = ['cs', 'en']
+export const LOCALES: Locale[] = ['cs', 'de', 'en']
 
 /** Jazyk se v přepínači píše vždy svým vlastním jménem. */
 export const LOCALE_LABEL: Record<Locale, string> = {
   cs: 'Čeština',
+  de: 'Deutsch',
   en: 'English',
 }
 
 /** Značka jazyka pro Intl - formát peněz, datumů a řazení. */
 const LOCALE_TAG: Record<Locale, string> = {
   cs: 'cs-CZ',
+  de: 'de-DE',
   en: 'en-GB',
 }
 
-const CATALOGS: Record<Locale, Record<string, Message>> = { cs, en }
+const CATALOGS: Record<Locale, Record<string, Message>> = { cs, de, en }
 
 /** Katalogová id odpališť, která mají obecný význam a mají se překládat. */
 const TEE_NAME_KEYS: Record<string, MessageKey> = {
@@ -99,7 +102,7 @@ export function getLocale(): Locale {
  * Nastaví jazyk pro kód mimo React.
  *
  * Používá to provider (aby formátování peněz a datumů vidělo nový jazyk hned)
- * a testy, které ověřují konkrétní znění textů.
+ * a testy, které ověří konkrétní znění textů.
  */
 export function setActiveLocale(next: Locale): void {
   current = next

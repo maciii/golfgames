@@ -100,6 +100,16 @@ function CzFlag({ clipId }: { clipId: string }) {
   )
 }
 
+function DeFlag({ clipId }: { clipId: string }) {
+  return (
+    <g clipPath={`url(#${clipId})`}>
+      <rect width="30" height="6.67" fill="#000" />
+      <rect y="6.67" width="30" height="6.67" fill="#dd0000" />
+      <rect y="13.33" width="30" height="6.67" fill="#ffce00" />
+    </g>
+  )
+}
+
 function GbFlag({ clipId }: { clipId: string }) {
   return (
     <g clipPath={`url(#${clipId})`}>
@@ -114,6 +124,7 @@ function GbFlag({ clipId }: { clipId: string }) {
 
 const FLAGS: Record<Locale, (props: { clipId: string }) => ReactNode> = {
   cs: CzFlag,
+  de: DeFlag,
   en: GbFlag,
 }
 
