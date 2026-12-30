@@ -14,19 +14,38 @@ import { isValidCourse, normalizeCourse } from './types'
  */
 
 /**
- * Adresa katalogu.
+ * Adresy katalogu projektu, první má přednost.
+ *
+ * Katalog se stěhuje na vlastní doménu. GitHub Pages po jejím zapnutí starou
+ * adresu přesměrují, ale bez CORS hlavičky, takže ji prohlížeč aplikaci
+ * zablokuje. V každém okamžiku tedy funguje jen jedna z nich a aplikace musí
+ * umět obě, jinak by přepnutí katalogu znamenalo výpadek.
+ */
+export const PROJECT_BASES = [
+  'https://courses.fairsome.golf/',
+  'https://maciii.github.io/golfgames-courses/',
+]
+
+/**
+ * Kde katalog hledat.
  *
  * Výchozí je katalog projektu, takže fork má hřiště k dispozici bez jediného
  * nastavení - stejně jako je aplikace bez konfigurace Firebase plně funkční,
- * jen bez účtu. Vlastní katalog se podstrčí přes VITE_COURSES_URL.
+ * jen bez účtu. Vlastní katalog se podstrčí přes VITE_COURSES_URL a pak se čte
+ * jen on: tiše sáhnout po cizích datech by zakrylo chybu v nastavení.
  */
-const DEFAULT_BASE = 'https://maciii.github.io/golfgames-courses/'
+export function resolveBases(configured: string | undefined): string[] {
+  // Schválně test na pravdivost, ne na undefined: nenastavená repository
+  // variable se do buildu propíše jako prázdný řetězec a ten by adresu utnul
+  // na kořen.
+  if (!configured) return PROJECT_BASES
+  const base = configured.replace(/\/?$/, '/')
+  // Proměnná může mít adresu katalogu projektu vyplněnou z dřívějška.
+  return PROJECT_BASES.includes(base) ? PROJECT_BASES : [base]
+}
 
-// Schválně `||`, ne `??`: nenastavená repository variable se do buildu propíše
-// jako prázdný řetězec, ne jako undefined, a ten by adresu utnul na kořen.
-const BASE = (import.meta.env.VITE_COURSES_URL || DEFAULT_BASE)
-  .toString()
-  .replace(/\/?$/, '/')
+/** Adresy v pořadí, v jakém se zkouší; ta, která odpověděla, jde dopředu. */
+let bases = resolveBases(import.meta.env.VITE_COURSES_URL?.toString())
 
 /** Položka rejstříku - jen to, podle čeho se hřiště hledá a vybírá. */
 export interface CatalogEntry {
@@ -65,19 +84,10 @@ function isEntry(value: unknown): value is CatalogEntry {
   return typeof entry.id === 'string' && typeof entry.name === 'string'
 }
 
-/**
- * Stáhne rejstřík hřišť.
- *
- * Chyby se rozlišují, protože každá znamená něco jiného: bez signálu se dá
- * hrát dál, chybějící katalog je chyba nasazení a poškozený obsah znamená, že
- * na adrese je něco jiného než katalog.
- */
-export async function fetchIndex(): Promise<CatalogEntry[]> {
-  if (cached) return cached
-
+async function downloadFrom<T>(url: string, parse: (data: unknown) => T): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${BASE}index.json`, { cache: 'no-cache' })
+    response = await fetch(url, { cache: 'no-cache' })
   } catch {
     throw new CatalogError('offline')
   }
@@ -89,37 +99,59 @@ export async function fetchIndex(): Promise<CatalogEntry[]> {
   } catch {
     throw new CatalogError('broken')
   }
-  if (!Array.isArray(data)) throw new CatalogError('broken')
+  return parse(data)
+}
 
-  cached = data.filter(isEntry)
+/**
+ * Stáhne soubor z první adresy, která ho vydá v pořádku.
+ *
+ * Chyby se rozlišují, protože každá znamená něco jiného: bez signálu se dá
+ * hrát dál, chybějící katalog je chyba nasazení a poškozený obsah znamená, že
+ * na adrese je něco jiného než katalog.
+ */
+async function download<T>(path: string, parse: (data: unknown) => T): Promise<T> {
+  let failure = new CatalogError('offline')
+  for (const base of bases) {
+    try {
+      const result = await downloadFrom(`${base}${path}`, parse)
+      bases = [base, ...bases.filter((other) => other !== base)]
+      return result
+    } catch (error) {
+      if (!(error instanceof CatalogError)) throw error
+      // Zablokované přesměrování vypadá stejně jako výpadek sítě. Když ale
+      // jiná adresa odpověděla, připojení je a „offline“ by hráče zmátlo.
+      if (failure.reason === 'offline') failure = error
+    }
+  }
+  throw failure
+}
+
+/** Stáhne rejstřík hřišť. */
+export async function fetchIndex(): Promise<CatalogEntry[]> {
+  if (cached) return cached
+  cached = await download('index.json', (data) => {
+    if (!Array.isArray(data)) throw new CatalogError('broken')
+    return data.filter(isEntry)
+  })
   return cached
 }
 
 /** Stáhne scorekartu jednoho hřiště. */
 export async function fetchCourse(id: string): Promise<Course> {
-  let response: Response
-  try {
-    response = await fetch(`${BASE}course/${encodeURIComponent(id)}.json`, {
-      cache: 'no-cache',
-    })
-  } catch {
-    throw new CatalogError('offline')
-  }
-  if (!response.ok) throw new CatalogError('missing')
-
-  const data: unknown = await response.json().catch(() => null)
-  // Hřiště z katalogu prochází stejnou kontrolou jako hřiště ze zálohy -
-  // poškozený záznam se nesmí dostat do výpočtů.
-  if (!isValidCourse(data)) throw new CatalogError('broken')
-  const course = normalizeCourse(data)
-  return {
-    ...course,
-    origin: 'catalog',
-    ...(course.updatedAt ? { catalogUpdatedAt: course.updatedAt } : {}),
-  }
+  return download(`course/${encodeURIComponent(id)}.json`, (data) => {
+    // Hřiště z katalogu prochází stejnou kontrolou jako hřiště ze zálohy -
+    // poškozený záznam se nesmí dostat do výpočtů.
+    if (!isValidCourse(data)) throw new CatalogError('broken')
+    const course = normalizeCourse(data)
+    return {
+      ...course,
+      origin: 'catalog',
+      ...(course.updatedAt ? { catalogUpdatedAt: course.updatedAt } : {}),
+    }
+  })
 }
 
 /** Adresa katalogu pro diagnostiku v UI. */
 export function catalogBase(): string {
-  return BASE
+  return bases[0] ?? ''
 }
