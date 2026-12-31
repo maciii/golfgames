@@ -6,26 +6,20 @@ natrvalo, takže rozehrané kolo na síti nikdy nezávisí.
 
 ## Kde katalog běží
 
-Katalog je **samostatný projekt** [`maciii/golfgames-courses`](https://github.com/maciii/golfgames-courses)
+Katalog je **samostatný projekt** [`maciii/golf-courses`](https://github.com/maciii/golf-courses)
 s vlastními GitHub Pages — data se mění po měsících, aplikace po dnech, takže
 oprava jednoho stroke indexu nemá vyžadovat nasazení aplikace. Hřiště se
 opravují a nasazují tam, ne tady.
 
 ```
-https://courses.fairsome.golf/                 nová, zkouší se první
-https://maciii.github.io/golfgames-courses/    původní, záloha
+https://courses.fairsome.golf/
 ```
 
-Aplikace zná **obě adresy** a použije první, která odpoví. Po zapnutí vlastní
-domény GitHub Pages původní adresu přesměrují, ale bez CORS hlavičky, takže ji
-prohlížeč aplikaci zablokuje. Bez zálohy by přepnutí katalogu (nebo jeho
-vrácení) znamenalo výpadek nabídky hřišť.
-
-Tyhle adresy jsou v aplikaci **výchozí**, takže fork má hřiště k dispozici a nemusí
+Tahle adresa je v aplikaci **výchozí**, takže fork má hřiště k dispozici a nemusí
 nastavovat nic — stejné pravidlo jako u Firebase, kde chybějící konfigurace
 neshodí aplikaci, jen v ní nebude účet. Přesměrovat katalog jinam (vlastní fork
 dat, lokální kopie při vývoji) umí `VITE_COURSES_URL`; v nasazení ji drží
-repository variable stejného jména. Vlastní adresa se čte sama, bez zálohy. Aplikace tedy **žádná hřiště sama nestaví
+repository variable stejného jména. Aplikace tedy **žádná hřiště sama nestaví
 ani neservíruje**.
 
 **Jediným zdrojem pravdy je `courses/` v katalogu.** Kopie sady, ze které

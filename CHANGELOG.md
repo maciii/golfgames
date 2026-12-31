@@ -7,6 +7,14 @@ Patch verzi zvedá `scripts/bump-version.mjs` automaticky při každém lokáln�
 buildu, takže čísla patch verzí mezi záznamy nejsou souvislá. Zapisují se sem
 jen verze s věcnou změnou.
 
+## [0.49.8] – 2026-12-31
+
+### Změněno
+
+- **Katalog hřišť se čte jen z `courses.fairsome.golf`.** Repozitář katalogu se
+  přejmenoval na `golf-courses`, takže záložní adresa na `maciii.github.io`
+  zanikla. Odkaz „Zdroj a opravy“ vede na nový název.
+
 ## [0.49.7] – 2026-12-30
 
 ### Změněno
