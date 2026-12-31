@@ -77,7 +77,7 @@ interface Row {
  * stránka se surovým JSON. Odkaz míří na projekt, kde je licence i postup,
  * jak hřiště opravit.
  */
-const CATALOG_HOME = 'https://github.com/maciii/golfgames-courses'
+const CATALOG_HOME = 'https://github.com/maciii/golf-courses'
 
 const CATALOG_ERROR: Record<CatalogError['reason'], MessageKey> = {
   offline: 'picker.errorOffline',

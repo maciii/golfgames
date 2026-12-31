@@ -13,39 +13,32 @@ import { isValidCourse, normalizeCourse } from './types'
  * Modul se ani nenačte, dokud se neotevře výběr hřiště.
  */
 
+/** Katalog projektu. */
+export const PROJECT_BASE = 'https://courses.fairsome.golf/'
+
 /**
- * Adresy katalogu projektu, první má přednost.
- *
- * Katalog se stěhuje na vlastní doménu. GitHub Pages po jejím zapnutí starou
- * adresu přesměrují, ale bez CORS hlavičky, takže ji prohlížeč aplikaci
- * zablokuje. V každém okamžiku tedy funguje jen jedna z nich a aplikace musí
- * umět obě, jinak by přepnutí katalogu znamenalo výpadek.
+ * Bývalá adresa katalogu projektu. Přejmenováním repozitáře zanikla, ale může
+ * zůstat vyplněná ve VITE_COURSES_URL z dřívějška.
  */
-export const PROJECT_BASES = [
-  'https://courses.fairsome.golf/',
-  'https://maciii.github.io/golfgames-courses/',
-]
+const FORMER_BASE = 'https://maciii.github.io/golfgames-courses/'
 
 /**
  * Kde katalog hledat.
  *
  * Výchozí je katalog projektu, takže fork má hřiště k dispozici bez jediného
  * nastavení - stejně jako je aplikace bez konfigurace Firebase plně funkční,
- * jen bez účtu. Vlastní katalog se podstrčí přes VITE_COURSES_URL a pak se čte
- * jen on: tiše sáhnout po cizích datech by zakrylo chybu v nastavení.
+ * jen bez účtu. Vlastní katalog se podstrčí přes VITE_COURSES_URL.
  */
-export function resolveBases(configured: string | undefined): string[] {
+export function resolveBase(configured: string | undefined): string {
   // Schválně test na pravdivost, ne na undefined: nenastavená repository
   // variable se do buildu propíše jako prázdný řetězec a ten by adresu utnul
   // na kořen.
-  if (!configured) return PROJECT_BASES
+  if (!configured) return PROJECT_BASE
   const base = configured.replace(/\/?$/, '/')
-  // Proměnná může mít adresu katalogu projektu vyplněnou z dřívějška.
-  return PROJECT_BASES.includes(base) ? PROJECT_BASES : [base]
+  return base === FORMER_BASE ? PROJECT_BASE : base
 }
 
-/** Adresy v pořadí, v jakém se zkouší; ta, která odpověděla, jde dopředu. */
-let bases = resolveBases(import.meta.env.VITE_COURSES_URL?.toString())
+const BASE = resolveBase(import.meta.env.VITE_COURSES_URL?.toString())
 
 /** Položka rejstříku - jen to, podle čeho se hřiště hledá a vybírá. */
 export interface CatalogEntry {
@@ -84,10 +77,17 @@ function isEntry(value: unknown): value is CatalogEntry {
   return typeof entry.id === 'string' && typeof entry.name === 'string'
 }
 
-async function downloadFrom<T>(url: string, parse: (data: unknown) => T): Promise<T> {
+/**
+ * Stáhne a zkontroluje soubor katalogu.
+ *
+ * Chyby se rozlišují, protože každá znamená něco jiného: bez signálu se dá
+ * hrát dál, chybějící katalog je chyba nasazení a poškozený obsah znamená, že
+ * na adrese je něco jiného než katalog.
+ */
+async function download<T>(path: string, parse: (data: unknown) => T): Promise<T> {
   let response: Response
   try {
-    response = await fetch(url, { cache: 'no-cache' })
+    response = await fetch(`${BASE}${path}`, { cache: 'no-cache' })
   } catch {
     throw new CatalogError('offline')
   }
@@ -100,30 +100,6 @@ async function downloadFrom<T>(url: string, parse: (data: unknown) => T): Promis
     throw new CatalogError('broken')
   }
   return parse(data)
-}
-
-/**
- * Stáhne soubor z první adresy, která ho vydá v pořádku.
- *
- * Chyby se rozlišují, protože každá znamená něco jiného: bez signálu se dá
- * hrát dál, chybějící katalog je chyba nasazení a poškozený obsah znamená, že
- * na adrese je něco jiného než katalog.
- */
-async function download<T>(path: string, parse: (data: unknown) => T): Promise<T> {
-  let failure = new CatalogError('offline')
-  for (const base of bases) {
-    try {
-      const result = await downloadFrom(`${base}${path}`, parse)
-      bases = [base, ...bases.filter((other) => other !== base)]
-      return result
-    } catch (error) {
-      if (!(error instanceof CatalogError)) throw error
-      // Zablokované přesměrování vypadá stejně jako výpadek sítě. Když ale
-      // jiná adresa odpověděla, připojení je a „offline“ by hráče zmátlo.
-      if (failure.reason === 'offline') failure = error
-    }
-  }
-  throw failure
 }
 
 /** Stáhne rejstřík hřišť. */
@@ -153,5 +129,5 @@ export async function fetchCourse(id: string): Promise<Course> {
 
 /** Adresa katalogu pro diagnostiku v UI. */
 export function catalogBase(): string {
-  return bases[0] ?? ''
+  return BASE
 }
